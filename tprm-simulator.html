@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TPRM Inherent Risk Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --bg2: #111318;
+    --bg3: #181c23;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #e8eaf0;
+    --text2: #8b90a0;
+    --text3: #555b6e;
+    --accent: #4fffb0;
+    --accent2: #00d4ff;
+    --red: #ff5c5c;
+    --amber: #ffb347;
+    --green: #4fffb0;
+    --blue: #4db8ff;
+    --purple: #b97fff;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(79,255,176,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,255,176,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+
+  /* HEADER */
+  .header { margin-bottom: 2.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
+  .header-top { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .logo-chip {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    background: rgba(79,255,176,0.08);
+    border: 1px solid rgba(79,255,176,0.2);
+    padding: 4px 10px;
+    border-radius: 4px;
+  }
+  h1 {
+    font-size: 26px;
+    font-weight: 500;
+    color: var(--text);
+    letter-spacing: -0.02em;
+  }
+  .header p {
+    font-size: 14px;
+    color: var(--text2);
+    max-width: 560px;
+  }
+
+  /* API KEY GATE */
+  #apigate {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.75rem;
+    margin-bottom: 2rem;
+  }
+  #apigate h2 { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+  #apigate p { font-size: 13px; color: var(--text2); margin-bottom: 1rem; }
+  .input-row { display: flex; gap: 8px; }
+  input[type="password"], input[type="text"] {
+    flex: 1;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 9px 14px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus { border-color: rgba(79,255,176,0.4); }
+  .btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 6px;
+    padding: 9px 20px;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    white-space: nowrap;
+  }
+  .btn:hover { opacity: 0.88; }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    border-radius: 6px;
+    padding: 9px 20px;
+    font-family: var(--sans);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-ghost:hover { border-color: var(--text2); color: var(--text); }
+
+  /* SCENARIO CARD */
+  #scenario-section { display: none; }
+  .vendor-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;
+  }
+  .vendor-name { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }
+  .scenario-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 4px;
+  }
+
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .card-section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+  .fields-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem 2rem; }
+  @media(max-width: 560px) { .fields-grid { grid-template-columns: 1fr; } }
+  .field-label { font-size: 11px; color: var(--text3); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .field-val { font-size: 14px; color: var(--text); line-height: 1.5; }
+
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin: 2px 3px 2px 0;
+  }
+  .b-red { background: rgba(255,92,92,0.12); color: #ff8080; border: 1px solid rgba(255,92,92,0.2); }
+  .b-amber { background: rgba(255,179,71,0.1); color: #ffca7a; border: 1px solid rgba(255,179,71,0.2); }
+  .b-blue { background: rgba(77,184,255,0.1); color: #7fcfff; border: 1px solid rgba(77,184,255,0.2); }
+  .b-gray { background: rgba(255,255,255,0.05); color: var(--text2); border: 1px solid var(--border); }
+  .b-purple { background: rgba(185,127,255,0.1); color: #d0a8ff; border: 1px solid rgba(185,127,255,0.2); }
+  .b-green { background: rgba(79,255,176,0.08); color: #7fffd0; border: 1px solid rgba(79,255,176,0.18); }
+
+  /* ASSESSMENT FORM */
+  #assessment-section { display: none; }
+  .tier-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 1.25rem; }
+  @media(max-width:500px) { .tier-grid { grid-template-columns: 1fr 1fr; } }
+  .tier-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: var(--sans);
+  }
+  .tier-btn .tier-label { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+  .tier-btn .tier-sub { font-size: 10px; color: var(--text3); margin-top: 3px; }
+  .tier-btn:hover { border-color: var(--border2); }
+  .tier-btn.selected-low { border-color: #4fffb0; background: rgba(79,255,176,0.07); }
+  .tier-btn.selected-low .tier-label { color: #4fffb0; }
+  .tier-btn.selected-mod { border-color: #4db8ff; background: rgba(77,184,255,0.07); }
+  .tier-btn.selected-mod .tier-label { color: #4db8ff; }
+  .tier-btn.selected-high { border-color: #ffb347; background: rgba(255,179,71,0.07); }
+  .tier-btn.selected-high .tier-label { color: #ffb347; }
+  .tier-btn.selected-vhigh { border-color: #ff5c5c; background: rgba(255,92,92,0.07); }
+  .tier-btn.selected-vhigh .tier-label { color: #ff5c5c; }
+
+  .form-label { font-size: 12px; color: var(--text2); margin-bottom: 6px; display: block; }
+  textarea {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    resize: vertical;
+    min-height: 80px;
+    outline: none;
+    transition: border-color 0.2s;
+    line-height: 1.55;
+    margin-bottom: 1rem;
+  }
+  textarea:focus { border-color: rgba(79,255,176,0.4); }
+
+  .submit-row { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+
+  /* FEEDBACK */
+  #feedback-section { display: none; }
+  .result-banner {
+    display: flex; align-items: center; gap: 16px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .result-chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+  .result-correct { background: rgba(79,255,176,0.12); color: #4fffb0; border: 1px solid rgba(79,255,176,0.25); }
+  .result-wrong { background: rgba(255,92,92,0.12); color: #ff7070; border: 1px solid rgba(255,92,92,0.25); }
+  .result-close { background: rgba(255,179,71,0.12); color: #ffca7a; border: 1px solid rgba(255,179,71,0.25); }
+
+  .feedback-block {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1rem;
+  }
+  .feedback-block h3 {
+    font-size: 12px;
+    font-family: var(--mono);
+    letter-spacing: 0.08em;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .feedback-block p, .feedback-block li { font-size: 14px; color: var(--text2); line-height: 1.65; }
+  .feedback-block ul { padding-left: 1.1rem; }
+  .feedback-block li { margin-bottom: 5px; }
+  .feedback-block .highlight { color: var(--text); }
+
+  .model-answer {
+    background: var(--bg2);
+    border: 1px solid rgba(79,255,176,0.18);
+    border-left: 3px solid var(--accent);
+    border-radius: 10px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .model-answer h3 { font-size: 12px; font-family: var(--mono); letter-spacing: 0.08em; color: var(--accent); text-transform: uppercase; margin-bottom: 10px; }
+  .model-answer p { font-size: 14px; color: var(--text2); line-height: 1.65; }
+
+  /* LOADER */
+  .loader { display: none; align-items: center; gap: 10px; padding: 1.5rem 0; color: var(--text2); font-size: 13px; }
+  .loader.active { display: flex; }
+  .dots span {
+    display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent); margin: 0 2px;
+    animation: blink 1.2s infinite;
+  }
+  .dots span:nth-child(2) { animation-delay: 0.2s; }
+  .dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%,80%,100%{opacity:0.2} 40%{opacity:1} }
+
+  .err { color: var(--red); font-size: 13px; margin-top: 8px; display:none; }
+
+  .score-bar {
+    display: flex; gap: 4px; margin-bottom: 1.5rem;
+  }
+  .score-pip {
+    width: 28px; height: 6px; border-radius: 3px;
+    background: var(--bg3); border: 1px solid var(--border);
+    transition: background 0.3s;
+  }
+  .score-pip.correct { background: var(--accent); border-color: transparent; }
+  .score-pip.wrong { background: var(--red); border-color: transparent; }
+  .score-pip.close { background: var(--amber); border-color: transparent; }
+
+  #next-btn-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 1.25rem; }
+  .score-label { font-size: 12px; color: var(--text3); font-family: var(--mono); }
+
+  .streaming-text { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <div class="header-top">
+      <span class="logo-chip">GRC TRAINING</span>
+    </div>
+    <h1>TPRM Inherent Risk Simulator</h1>
+    <p>Practice identifying inherent risk tiers across realistic vendor scenarios. Powered by Claude AI.</p>
+  </div>
+
+  <!-- API KEY GATE -->
+  <div id="apigate">
+    <h2>Enter your Anthropic API Key to begin</h2>
+    <p>Your key is used only in your browser and never stored or sent anywhere except directly to Anthropic's API. Get a key at <a href="https://console.anthropic.com" target="_blank" style="color:var(--accent2)">console.anthropic.com</a>.</p>
+    <div class="input-row">
+      <input type="password" id="apikey-input" placeholder="sk-ant-..." />
+      <button class="btn" onclick="startSim()">Start</button>
+    </div>
+    <p id="key-err" class="err">Please enter a valid API key (starts with sk-ant-).</p>
+  </div>
+
+  <!-- SCENARIO -->
+  <div id="scenario-section">
+    <div class="score-bar" id="score-bar"></div>
+    <div class="vendor-header">
+      <div>
+        <div id="vendor-name" class="vendor-name">Loading...</div>
+        <div id="scenario-num" class="scenario-num">SCENARIO 1 OF 10</div>
+      </div>
+    </div>
+
+    <div id="scenario-loader" class="loader active">
+      <div class="dots"><span></span><span></span><span></span></div>
+      Generating vendor scenario...
+    </div>
+
+    <div id="scenario-body" style="display:none">
+      <div class="card">
+        <div class="card-section-label">Service Overview</div>
+        <div class="fields-grid">
+          <div>
+            <div class="field-label">Service Type</div>
+            <div class="field-val" id="f-type"></div>
+          </div>
+          <div>
+            <div class="field-label">Business Purpose</div>
+            <div class="field-val" id="f-purpose"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-section-label">Data &amp; Access Profile</div>
+        <div class="fields-grid">
+          <div>
+            <div class="field-label">Data Types</div>
+            <div class="field-val" id="f-data"></div>
+          </div>
+          <div>
+            <div class="field-label">Access Level</div>
+            <div class="field-val" id="f-access"></div>
+          </div>
+          <div>
+            <div class="field-label">User Base</div>
+            <div class="field-val" id="f-users"></div>
+          </div>
+          <div>
+            <div class="field-label">Regulatory Considerations</div>
+            <div class="field-val" id="f-reg"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-section-label">Technical Profile</div>
+        <div class="fields-grid">
+          <div>
+            <div class="field-label">Hosting Environment</div>
+            <div class="field-val" id="f-host"></div>
+          </div>
+          <div>
+            <div class="field-label">Integrations</div>
+            <div class="field-val" id="f-int"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ASSESSMENT -->
+  <div id="assessment-section">
+    <div class="card">
+      <div class="card-section-label">Your Inherent Risk Assessment</div>
+
+      <label class="form-label">1. Select inherent risk tier</label>
+      <div class="tier-grid">
+        <div class="tier-btn" id="t-low" onclick="selectTier('Low')">
+          <div class="tier-label" style="color:#4fffb0">LOW</div>
+          <div class="tier-sub">Minimal exposure</div>
+        </div>
+        <div class="tier-btn" id="t-mod" onclick="selectTier('Moderate')">
+          <div class="tier-label" style="color:#4db8ff">MODERATE</div>
+          <div class="tier-sub">Some risk factors</div>
+        </div>
+        <div class="tier-btn" id="t-high" onclick="selectTier('High')">
+          <div class="tier-label" style="color:#ffb347">HIGH</div>
+          <div class="tier-sub">Significant exposure</div>
+        </div>
+        <div class="tier-btn" id="t-vhigh" onclick="selectTier('Very High')">
+          <div class="tier-label" style="color:#ff5c5c">VERY HIGH</div>
+          <div class="tier-sub">Critical risk</div>
+        </div>
+      </div>
+
+      <label class="form-label">2. Justification — why did you assign this tier?</label>
+      <textarea id="justification" placeholder="Describe your reasoning..."></textarea>
+
+      <label class="form-label">3. Key risk drivers you identified</label>
+      <textarea id="drivers" placeholder="List the specific factors that influenced your rating..."></textarea>
+
+      <div class="submit-row">
+        <button class="btn-ghost" onclick="skipScenario()">Skip</button>
+        <button class="btn" id="submit-btn" onclick="submitAssessment()">Submit Assessment</button>
+      </div>
+      <p id="submit-err" class="err">Please select a tier and provide your justification.</p>
+    </div>
+  </div>
+
+  <!-- FEEDBACK -->
+  <div id="feedback-section">
+    <div id="feedback-loader" class="loader">
+      <div class="dots"><span></span><span></span><span></span></div>
+      Evaluating your response...
+    </div>
+
+    <div id="feedback-body" style="display:none">
+      <div class="result-banner">
+        <div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:4px;">Result</div>
+          <div id="result-verdict" style="font-size:15px;font-weight:500;"></div>
+        </div>
+        <div style="margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:10px;color:var(--text3);margin-bottom:3px;font-family:var(--mono);letter-spacing:.06em;">YOU SELECTED</div>
+            <span id="chip-student" class="result-chip"></span>
+          </div>
+          <div>
+            <div style="font-size:10px;color:var(--text3);margin-bottom:3px;font-family:var(--mono);letter-spacing:.06em;">CORRECT TIER</div>
+            <span id="chip-correct" class="result-chip result-correct"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="feedback-block">
+        <h3>What you got right</h3>
+        <div id="fb-right" class="streaming-text"></div>
+      </div>
+
+      <div class="feedback-block">
+        <h3>What you missed</h3>
+        <div id="fb-missed" class="streaming-text"></div>
+      </div>
+
+      <div class="feedback-block">
+        <h3>Key risk drivers</h3>
+        <div id="fb-drivers" class="streaming-text"></div>
+      </div>
+
+      <div class="model-answer">
+        <h3>Model answer</h3>
+        <div id="fb-model" class="streaming-text"></div>
+      </div>
+
+      <div id="next-btn-row">
+        <span class="score-label" id="score-label">Score: 0/0</span>
+        <button class="btn" onclick="nextScenario()">Next Scenario →</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let apiKey = '';
+let scenarioCount = 0;
+let totalScenarios = 10;
+let score = 0;
+let history = [];
+let currentScenario = null;
+let selectedTier = '';
+let results = [];
+
+const TIERS_USED = [];
+
+function startSim() {
+  const k = document.getElementById('apikey-input').value.trim();
+  if (!k.startsWith('sk-ant-') && !k.startsWith('sk-')) {
+    document.getElementById('key-err').style.display = 'block';
+    return;
+  }
+  apiKey = k;
+  document.getElementById('apigate').style.display = 'none';
+  document.getElementById('scenario-section').style.display = 'block';
+  document.getElementById('assessment-section').style.display = 'block';
+  initScoreBar();
+  loadScenario();
+}
+
+function initScoreBar() {
+  const bar = document.getElementById('score-bar');
+  bar.innerHTML = '';
+  for (let i = 0; i < totalScenarios; i++) {
+    bar.innerHTML += `<div class="score-pip" id="pip-${i}"></div>`;
+  }
+}
+
+function selectTier(t) {
+  selectedTier = t;
+  ['low','mod','high','vhigh'].forEach(id => {
+    document.getElementById('t-'+id).className = 'tier-btn';
+  });
+  const map = { 'Low': 'low', 'Moderate': 'mod', 'High': 'high', 'Very High': 'vhigh' };
+  const sel = map[t];
+  document.getElementById('t-'+sel).className = `tier-btn selected-${sel}`;
+}
+
+async function loadScenario() {
+  scenarioCount++;
+  selectedTier = '';
+  ['low','mod','high','vhigh'].forEach(id => {
+    document.getElementById('t-'+id).className = 'tier-btn';
+  });
+  document.getElementById('justification').value = '';
+  document.getElementById('drivers').value = '';
+  document.getElementById('submit-err').style.display = 'none';
+
+  document.getElementById('scenario-num').textContent = `SCENARIO ${scenarioCount} OF ${totalScenarios}`;
+  document.getElementById('scenario-loader').classList.add('active');
+  document.getElementById('scenario-body').style.display = 'none';
+  document.getElementById('feedback-section').style.display = 'none';
+  document.getElementById('assessment-section').style.display = 'block';
+  document.getElementById('vendor-name').textContent = 'Loading...';
+
+  // rotate tiers to ensure variety
+  const allTiers = ['Low','Moderate','High','Very High'];
+  // pick a tier not recently used
+  const recentTwo = TIERS_USED.slice(-2);
+  const available = allTiers.filter(t => !recentTwo.includes(t));
+  const forcedTier = available[Math.floor(Math.random() * available.length)];
+  TIERS_USED.push(forcedTier);
+
+  const usedTypes = history.map(h => h.serviceType).join(', ');
+
+  const prompt = `You are a TPRM scenario generator. Generate a realistic vendor intake scenario for a GRC training exercise.
+
+REQUIRED inherent risk tier for this scenario: ${forcedTier}
+
+Previously used service types (DO NOT REPEAT): ${usedTypes || 'none yet'}
+
+Choose from: SaaS application, Call center/BPO, Cloud provider, IT support vendor, Payment-related vendor, Marketing/analytics tool, HR platform, Legal tech, Logistics/supply chain
+
+Respond ONLY with valid JSON (no markdown, no explanation):
+{
+  "vendorName": "fictional company name",
+  "serviceType": "one of the categories above",
+  "businessPurpose": "2-3 sentence description of what they do for the company",
+  "dataTypes": ["array", "of", "data", "type", "strings"],
+  "dataBadgeColors": ["array matching dataTypes: red=critical PII/PHI/financial, amber=sensitive, blue=moderate, gray=low"],
+  "accessLevel": "description of access level and what they can see/do",
+  "hostingEnvironment": "cloud/on-prem/hybrid with relevant detail",
+  "userBase": "who is affected and approximate scale",
+  "integrations": "what systems they connect to, or 'None'",
+  "regulatoryConsiderations": "relevant regulations or compliance notes",
+  "correctTier": "${forcedTier}"
+}
+
+Make the scenario realistic and appropriately ambiguous. Not every risk driver should be obvious.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+
+    const raw = data.content[0].text.trim();
+    const cleaned = raw.replace(/```json|```/g, '').trim();
+    currentScenario = JSON.parse(cleaned);
+
+    // render
+    document.getElementById('vendor-name').textContent = currentScenario.vendorName;
+    document.getElementById('f-type').textContent = currentScenario.serviceType;
+    document.getElementById('f-purpose').textContent = currentScenario.businessPurpose;
+
+    const dataEl = document.getElementById('f-data');
+    dataEl.innerHTML = currentScenario.dataTypes.map((d, i) => {
+      const c = (currentScenario.dataBadgeColors || [])[i] || 'gray';
+      return `<span class="badge b-${c}">${d}</span>`;
+    }).join('');
+
+    document.getElementById('f-access').textContent = currentScenario.accessLevel;
+    document.getElementById('f-host').textContent = currentScenario.hostingEnvironment;
+    document.getElementById('f-users').textContent = currentScenario.userBase;
+    document.getElementById('f-int').textContent = currentScenario.integrations;
+    document.getElementById('f-reg').textContent = currentScenario.regulatoryConsiderations;
+
+    document.getElementById('scenario-loader').classList.remove('active');
+    document.getElementById('scenario-body').style.display = 'block';
+
+    history.push({ serviceType: currentScenario.serviceType });
+
+  } catch(e) {
+    document.getElementById('scenario-loader').classList.remove('active');
+    document.getElementById('vendor-name').textContent = 'Error loading scenario';
+    alert('API error: ' + e.message + '\n\nCheck your API key and try refreshing.');
+  }
+}
+
+async function submitAssessment() {
+  if (!selectedTier || !document.getElementById('justification').value.trim()) {
+    document.getElementById('submit-err').style.display = 'block';
+    return;
+  }
+  document.getElementById('submit-err').style.display = 'none';
+  document.getElementById('assessment-section').style.display = 'none';
+  document.getElementById('feedback-section').style.display = 'block';
+  document.getElementById('feedback-loader').classList.add('active');
+  document.getElementById('feedback-body').style.display = 'none';
+
+  const justification = document.getElementById('justification').value.trim();
+  const drivers = document.getElementById('drivers').value.trim();
+  const correct = currentScenario.correctTier;
+
+  const isCorrect = selectedTier === correct;
+  const tiers = ['Low','Moderate','High','Very High'];
+  const diff = Math.abs(tiers.indexOf(selectedTier) - tiers.indexOf(correct));
+  const isClose = diff === 1;
+
+  // update score
+  if (isCorrect) score++;
+  results.push(isCorrect ? 'correct' : isClose ? 'close' : 'wrong');
+  updateScoreBar();
+
+  // chips
+  const tierColors = { 'Low': 'result-correct', 'Moderate': 'result-close', 'High': 'result-close', 'Very High': 'result-wrong' };
+  document.getElementById('chip-student').textContent = selectedTier;
+  document.getElementById('chip-student').className = `result-chip ${isCorrect ? 'result-correct' : isClose ? 'result-close' : 'result-wrong'}`;
+  document.getElementById('chip-correct').textContent = correct;
+
+  const verdictEl = document.getElementById('result-verdict');
+  if (isCorrect) { verdictEl.textContent = 'Correct — well assessed.'; verdictEl.style.color = 'var(--accent)'; }
+  else if (isClose) { verdictEl.textContent = 'Close — one tier off.'; verdictEl.style.color = 'var(--amber)'; }
+  else { verdictEl.textContent = 'Incorrect — review the analysis below.'; verdictEl.style.color = 'var(--red)'; }
+
+  document.getElementById('score-label').textContent = `Score: ${score}/${results.length}`;
+
+  const evalPrompt = `You are a TPRM instructor evaluating a student's inherent risk assessment.
+
+VENDOR SCENARIO:
+- Vendor: ${currentScenario.vendorName}
+- Service Type: ${currentScenario.serviceType}
+- Purpose: ${currentScenario.businessPurpose}
+- Data Types: ${currentScenario.dataTypes.join(', ')}
+- Access Level: ${currentScenario.accessLevel}
+- Hosting: ${currentScenario.hostingEnvironment}
+- User Base: ${currentScenario.userBase}
+- Integrations: ${currentScenario.integrations}
+- Regulatory: ${currentScenario.regulatoryConsiderations}
+
+CORRECT TIER: ${correct}
+
+STUDENT'S RESPONSE:
+- Selected Tier: ${selectedTier}
+- Justification: ${justification}
+- Risk Drivers Identified: ${drivers || 'Not provided'}
+
+Provide structured feedback. Respond ONLY in this JSON format (no markdown):
+{
+  "whatRight": "2-3 sentences on what the student correctly identified",
+  "whatMissed": "2-4 sentences on specific things they missed or misread, be direct and specific",
+  "keyDrivers": "bullet-style list of the 3-5 key risk drivers they should have considered, each on a new line starting with - ",
+  "modelAnswer": "A 3-4 sentence professional model answer showing how an experienced GRC analyst would have assessed this vendor"
+}
+
+Tone: professional, direct, real-world. Push the student to think deeper. Do not be lenient.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: evalPrompt }]
+      })
+    });
+
+    const data = await res.json();
+    const raw = data.content[0].text.trim().replace(/```json|```/g,'').trim();
+    const fb = JSON.parse(raw);
+
+    document.getElementById('fb-right').textContent = fb.whatRight;
+    document.getElementById('fb-missed').textContent = fb.whatMissed;
+    document.getElementById('fb-drivers').textContent = fb.keyDrivers;
+    document.getElementById('fb-model').textContent = fb.modelAnswer;
+
+    document.getElementById('feedback-loader').classList.remove('active');
+    document.getElementById('feedback-body').style.display = 'block';
+
+  } catch(e) {
+    document.getElementById('feedback-loader').classList.remove('active');
+    document.getElementById('feedback-body').style.display = 'block';
+    document.getElementById('fb-right').textContent = 'Error loading feedback. Check console.';
+  }
+}
+
+function updateScoreBar() {
+  results.forEach((r, i) => {
+    const pip = document.getElementById(`pip-${i}`);
+    if (pip) pip.className = `score-pip ${r}`;
+  });
+}
+
+function nextScenario() {
+  if (scenarioCount >= totalScenarios) {
+    showFinalScore();
+    return;
+  }
+  document.getElementById('feedback-section').style.display = 'none';
+  document.getElementById('scenario-body').style.display = 'none';
+  loadScenario();
+}
+
+function skipScenario() {
+  results.push('wrong');
+  updateScoreBar();
+  if (scenarioCount >= totalScenarios) { showFinalScore(); return; }
+  loadScenario();
+}
+
+function showFinalScore() {
+  document.getElementById('assessment-section').style.display = 'none';
+  document.getElementById('feedback-section').style.display = 'none';
+  document.getElementById('scenario-section').style.display = 'none';
+  document.querySelector('.header').innerHTML += `
+    <div style="margin-top:2rem;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:2rem;text-align:center;">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--text3);letter-spacing:.1em;margin-bottom:8px;">FINAL SCORE</div>
+      <div style="font-size:52px;font-weight:500;color:var(--accent);letter-spacing:-0.03em;">${score}<span style="font-size:24px;color:var(--text3)">/${totalScenarios}</span></div>
+      <div style="font-size:14px;color:var(--text2);margin-top:8px;">${score >= 8 ? 'Excellent — strong GRC instincts.' : score >= 6 ? 'Solid performance. Review the edge cases.' : 'Keep practicing. TPRM takes pattern recognition.'}</div>
+      <button class="btn" style="margin-top:1.5rem;" onclick="location.reload()">Start New Session</button>
+    </div>`;
+}
+</script>
+</body>
+</html>
